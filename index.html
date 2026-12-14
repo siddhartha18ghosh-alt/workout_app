@@ -97,7 +97,7 @@ function home(){const p=PL()[V.day];let h=`<p class="sub">${V.day===today.getDay
  h+=`<h2>${p.ex.length} exercises <button class="g" data-act="edit">${V.edit?"Done":"Edit"}</button><button class="g" data-act="warm">Warm-up</button></h2>`;
  p.ex.forEach((e,i)=>{if(V.edit){h+=editCard(e,i);return}const pb=prevBest(e[0]);h+=`<div class="card ex ${e[4]?"ss":""}"><div>${e[4]?'<span class="tag">SUPERSET</span>':""}<b>${e[0]}</b><span class="sub">${e[1]} sets · ${e[2]} reps</span>${pb?`<div class="hint">Last: ${pb.w} kg × ${pb.r}</div>`:""}</div></div>`});
  if(V.edit)h+=addForm();else if(DB.logs[keyFor(dayDate(V.day),V.day)])h+='<button class="g" data-act="rs-day">Reset this day…</button>';return h}
-function workout(){const s=sess(),p=PL()[s.day];let h=`<p class="sub">${s.date}</p><h1>${p.n}</h1><p class="sub" id="vol">Volume: ${vol(s).toLocaleString()} kg</p>`;
+function workout(){const s=sess(),p=PL()[s.day];let h=`<p class="sub">${s.date}</p><h1>${p.n}</h1><p class="sub" id="vol">Volume: ${vol(s).toLocaleString()} kg</p><button class="g" data-act="snd">Sound: ${DB.mute?"off":"on"}</button>`;
  p.ex.forEach(e=>{const rows=s.s[e[0]],pb=prevBest(e[0],V.sel),ls=lastSets(e[0],V.sel),mx=allTimeMax(e[0],V.sel);
  h+=`<div class="card ${e[4]?"ss":""}">${e[4]?'<span class="tag">SUPERSET</span><br>':""}<b>${e[0]}</b><div class="sub">${e[2]} reps · rest <input type="number" data-f="rest" data-e="${e[0]}" value="${restFor(e[0])}" style="width:64px;padding:4px"> s</div>${ls?`<div class="hint">Last time: ${ls.map(x=>(x.w||"BW")+"×"+x.r).join(" · ")}</div>`:""}`;
  rows.forEach((r,i)=>{const pr=r.d&&+r.w>mx&&mx>0;h+=`<div class="row"><span class="sub">${i+1}</span><input inputmode="decimal" placeholder="kg" value="${r.w}" data-f="w" data-e="${e[0]}" data-i="${i}"><input inputmode="numeric" placeholder="reps" value="${r.r}" data-f="r" data-e="${e[0]}" data-i="${i}"><button class="chk ${r.d?"on":""}" data-act="chk" data-e="${e[0]}" data-i="${i}">✓</button></div>${pr?'<span class="pr">NEW WEIGHT PR</span>':""}`});
@@ -120,7 +120,11 @@ function bar(){let b="";if(left>0&&V.tab==="work")b=`<button class="p" data-act=
  $("#bar").innerHTML='<div>'+b+`<button data-act="tab" data-t="${V.tab==="prog"?"home":"prog"}" style="flex:.5">${V.tab==="prog"?"Plan":"Stats"}</button></div>`}
 function dayDate(d){const mon=new Date(today);mon.setDate(today.getDate()-((today.getDay()+6)%7));mon.setDate(mon.getDate()+ORDER.indexOf(d));return mon}
 // ---- ACTIONS ----
-function tick(){left--;if(left<=0){clearInterval(timer);left=0;try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}bar()}
+let endAt=0,AC=null;
+function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){}}
+function beep(f,d,t){if(DB.mute||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),at=AC.currentTime+(t||0);o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.3,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+d);o.connect(g);g.connect(AC.destination);o.start(at);o.stop(at+d+.05)}catch(e){}}
+function chime(){beep(880,.25,0);beep(1175,.25,.18);beep(1480,.45,.36)}
+function tick(){const n=Math.max(0,Math.ceil((endAt-Date.now())/1000));if(n===left)return;left=n;if(n>0&&n<=3)beep(660,.08);if(n===0){clearInterval(timer);if(Date.now()-endAt<5000)chime();try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}bar()}
 function lastSets(n,ex){for(const k of Object.keys(DB.logs).filter(k=>k!==ex).sort().reverse()){const a=((DB.logs[k].s||{})[n]||[]).filter(x=>x.d);if(a.length)return a}return null}
 const mark=()=>{DB.lastBackup=Date.now();save()};
 function restore(x){try{const o=JSON.parse(x);if(!o||typeof o.logs!=="object")throw 0;DB={...DB,...o,logs:{...DB.logs,...o.logs}};save();V.msg="Backup restored."}catch(e){V.msg="That is not a valid backup."}render()}
@@ -129,8 +133,8 @@ async function backup(){const txt=JSON.stringify(DB),name="workout-backup-"+iso(
  try{const dl=window.claude&&await window.claude.use("downloads");if(dl){await dl.save({filename:name,data:txt});mark();V.msg="Backup saved.";render();return}}catch(e){}
  try{await navigator.clipboard.writeText(txt);mark();V.msg="Sharing is blocked here, so the backup text was copied. Paste it into a note or email to yourself."}catch(e){V.msg="Could not save a file here. Open the Stats tab and tap Copy text."}render()}
 const nudge=()=>{const n=Object.values(DB.logs).filter(v=>v.fin).length;if(!n||(DB.lastBackup&&Date.now()-DB.lastBackup<6048e5))return"";return '<div class="card"><b>Time to back up</b><p class="hint">'+(DB.lastBackup?"Last backup was "+Math.floor((Date.now()-DB.lastBackup)/864e5)+" days ago.":"You have not backed up yet.")+'</p><button data-act="exp">Back up now</button></div>'};
-function startRest(n){clearInterval(timer);left=restFor(n);timer=setInterval(tick,1000)}
-document.addEventListener("click",ev=>{const t=ev.target.closest("[data-act]");if(!t)return;const a=t.dataset.act,D=t.dataset;
+function startRest(n){clearInterval(timer);left=restFor(n);endAt=Date.now()+left*1000;timer=setInterval(tick,250)}
+document.addEventListener("click",ev=>{const t=ev.target.closest("[data-act]");if(!t)return;const a=t.dataset.act,D=t.dataset;unlock();
  if(a==="day"){V.day=+D.d;V.tab="home"}
  else if(a==="tab")V.tab=D.t;
  else if(a==="start"){const d=dayDate(V.day),k=keyFor(d,V.day);if(!DB.logs[k]){const s={};PL()[V.day].ex.forEach(e=>{const ls=lastSets(e[0]);s[e[0]]=Array.from({length:e[1]},(_,i)=>{const l=ls&&(ls[i]||ls[ls.length-1]);return{w:l?l.w:"",r:l?l.r:"",d:false}})});DB.logs[k]={date:iso(d),day:V.day,s,fin:false}}V.sel=k;V.tab="work";save()}
@@ -139,7 +143,8 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("[data-act]");i
  else if(a==="add"){sess().s[D.e].push({w:"",r:"",d:false});save()}
  else if(a==="fin"){sess().fin=true;save();clearInterval(timer);left=0;V.tab="prog"}
  else if(a==="skip"){clearInterval(timer);left=0}
- else if(a==="plus"){left+=15}
+ else if(a==="plus"){endAt+=15000;left+=15}
+ else if(a==="snd"){DB.mute=!DB.mute;save();if(!DB.mute)beep(880,.15)}
  else if(a==="warm")V.tab="warm";
  else if(a==="edit"){V.edit=!V.edit;if(V.edit)ensure()}
  else if(a.startsWith("ed-")){ensure();const x=DB.plan[V.day].ex,i=+D.i;
@@ -164,6 +169,7 @@ if(D.f==="rest"){(DB.rest=DB.rest||{})[D.e]=Math.max(0,+t.value||0);save();retur
 if(D.f[0]==="p"){const x=DB.plan[V.day].ex[+D.i];if(D.f==="pn")x[0]=t.value;if(D.f==="ps")x[1]=Math.max(1,+t.value||1);if(D.f==="pr")x[2]=t.value;save();return}
 sess().s[t.dataset.e][+t.dataset.i][t.dataset.f]=t.value;save();const v=$("#vol");if(v)v.textContent="Volume: "+vol(sess()).toLocaleString()+" kg"});
 document.addEventListener("change",ev=>{if(ev.target.matches("[data-ch]")){V.ch=ev.target.value;render()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&left>0)tick()});
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 render();
 </script></body></html>
