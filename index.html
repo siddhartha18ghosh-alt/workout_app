@@ -4,6 +4,7 @@
 <title>My 5-Day Split</title>
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -163,5 +164,6 @@ if(D.f==="rest"){(DB.rest=DB.rest||{})[D.e]=Math.max(0,+t.value||0);save();retur
 if(D.f[0]==="p"){const x=DB.plan[V.day].ex[+D.i];if(D.f==="pn")x[0]=t.value;if(D.f==="ps")x[1]=Math.max(1,+t.value||1);if(D.f==="pr")x[2]=t.value;save();return}
 sess().s[t.dataset.e][+t.dataset.i][t.dataset.f]=t.value;save();const v=$("#vol");if(v)v.textContent="Volume: "+vol(sess()).toLocaleString()+" kg"});
 document.addEventListener("change",ev=>{if(ev.target.matches("[data-ch]")){V.ch=ev.target.value;render()}});
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 render();
 </script></body></html>
