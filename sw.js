@@ -1,5 +1,5 @@
 // Offline support: cache the app files, serve them instantly, refresh them in the background.
-const V = "workout-v2";
+const V = "workout-v4";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
